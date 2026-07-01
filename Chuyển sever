@@ -1,0 +1,59 @@
+--[[
+    SCRIPT CHUYỂN SERVER NGẪU NHIÊN (SERVER HOP)
+    Chức năng: Tìm một server công khai khác đang hoạt động và chuyển người chơi sang đó.
+--]]
+
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+local PlaceId = game.PlaceId
+local JobId = game.JobId
+
+-- Hàm thực hiện quét danh sách server và chuyển hướng
+local function teleportToNewServer()
+    -- Đường dẫn API của Roblox để lấy danh sách các server đang chạy của game này
+    local url = "https://games.roblox.com/v1/games/" .. PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
+    
+    local success, result = pcall(function()
+        -- Sử dụng game:HttpGet để lấy dữ liệu danh sách server từ API
+        return game:HttpGet(url)
+    end)
+    
+    if success and result then
+        -- Giải mã chuỗi JSON nhận được từ API thành một Table trong Luau
+        local serverData = HttpService:JSONDecode(result)
+        
+        if serverData and serverData.data then
+            -- Duyệt qua danh sách các server tìm được
+            for _, server in ipairs(serverData.data) do
+                -- Điều kiện: Server còn chỗ trống, không phải server hiện tại, và là một Server hợp lệ (có ID)
+                if server.id ~= JobId and tostring(server.playing) ~= tostring(server.maxPlayers) then
+                    
+                    -- Tiến hành dịch chuyển sang Server mới tìm thấy
+                    local teleportSuccess, err = pcall(function()
+                        TeleportService:TeleportToPlaceInstance(PlaceId, server.id, LocalPlayer)
+                    end)
+                    
+                    if teleportSuccess then
+                        return -- Thoát hàm nếu dịch chuyển thành công
+                    else
+                        warn("Không thể kết nối đến server này, đang thử server khác... Lỗi: " .. tostring(err))
+                    end
+                end
+            end
+        end
+    else
+        warn("Không thể lấy danh sách server từ API.")
+    end
+    
+    -- Phương án dự phòng: Nếu không tìm thấy server nào từ API, hệ thống tự động sử dụng Teleport thông thường
+    warn("Đang sử dụng phương án dự phòng (Teleport ngẫu nhiên)...")
+    pcall(function()
+        TeleportService:Teleport(PlaceId, LocalPlayer)
+    end)
+end
+
+-- Kích hoạt hàm chuyển server ngay khi chạy script
+teleportToNewServer()
